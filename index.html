@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="美股费用">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1220">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%231f3864'/%3E%3Ctext x='90' y='115' font-size='90' text-anchor='middle' fill='white'%3E$%3C/text%3E%3C/svg%3E">
+<title>GigaMoney 美股费用计算器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e8edf5;font-family:-apple-system,"PingFang SC",sans-serif;padding:env(safe-area-inset-top) 14px 40px}
+h1{font-size:20px;margin:18px 0 12px}.card{background:#1a2333;border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:#9fb0c8;margin:8px 0 4px}
+input{width:100%;font-size:20px;padding:10px;border-radius:10px;border:1px solid #33425c;background:#0f1726;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 4px;text-align:right}th:first-child,td:first-child{text-align:left}
+th{color:#9fb0c8;font-weight:500;border-bottom:1px solid #33425c}tr.t td{font-weight:700;border-top:1px solid #33425c}
+.big{font-size:30px;font-weight:700;color:#ffd166}.row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px}.row b{color:#fff}
+details summary{color:#9fb0c8;font-size:14px}.p{display:grid;grid-template-columns:1fr 110px;gap:6px;align-items:center;font-size:13px;margin-top:6px}.p input{font-size:14px;padding:6px}
+small{color:#7d8ea8}
+</style></head><body>
+<h1>GigaMoney 美股费用计算器</h1>
+<div class="card"><label>股价（美元）</label><input id="price" type="number" inputmode="decimal" value="2.9">
+<label>股数</label><input id="qty" type="number" inputmode="numeric" value="1000"></div>
+<div class="card"><div style="color:#9fb0c8;font-size:13px">来回总费用（美元）</div><div class="big" id="total">-</div>
+<div class="row"><span>成交额</span><b id="val">-</b></div>
+<div class="row"><span>来回费用占成交额</span><b id="pct">-</b></div>
+<div class="row"><span>每股来回成本</span><b id="ps">-</b></div>
+<div class="row"><span>打平所需卖出价</span><b id="be">-</b></div></div>
+<div class="card"><table><thead><tr><th>项目</th><th>买入</th><th>卖出</th><th>合计</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="card"><details><summary>费率参数（可修改）</summary><div id="params"></div></details></div>
+<small>按用户提供的 GigaMoney 费率截图计算；证监会费、交易活动费等的进位方式以实际账单为准。</small>
+<script>
+const P=[["commission","佣金（0=免佣）",0],["platPer","平台费 每股",0.005],["platMin","平台费 每单最低",1],["platCap","平台费 上限（成交额比例）",0.0099],
+["setPer","交收费 每股",0.003],["setCap","交收费 上限（成交额比例）",0.07],["catPer","审计跟踪费 每股",0.000003],["catMin","审计跟踪费 最低",0.01],
+["sec","证监会费 比例（仅卖出）",0.0000206],["tafPer","交易活动费 每股（仅卖出）",0.000195],["tafMin","交易活动费 最低",0.01],["tafMax","交易活动费 最高",9.79]];
+const pe=document.getElementById("params");
+P.forEach(([k,n,v])=>{pe.insertAdjacentHTML("beforeend",`<div class="p"><span>${n}</span><input id="${k}" type="number" step="any" inputmode="decimal" value="${v}"></div>`)});
+const g=id=>parseFloat(document.getElementById(id).value)||0,f=(x,d=2)=>x.toFixed(d);
+function calc(){const p=g("price"),n=g("qty"),v=p*n;
+const plat=Math.max(g("platMin"),Math.min(n*g("platPer"),v*g("platCap")));
+const set=Math.min(n*g("setPer"),v*g("setCap"));const cat=Math.max(g("catMin"),n*g("catPer"));
+const com=g("commission");const sec=v*g("sec");const taf=Math.min(g("tafMax"),Math.max(g("tafMin"),n*g("tafPer")));
+const rows=[["佣金",com,com],["平台费",plat,plat],["交收费",set,set],["审计跟踪费",cat,cat],["证监会费",0,sec],["交易活动费",0,taf]];
+let b=0,s=0,h="";rows.forEach(([a,x,y])=>{b+=x;s+=y;h+=`<tr><td>${a}</td><td>${f(x,3)}</td><td>${f(y,3)}</td><td>${f(x+y,3)}</td></tr>`});
+h+=`<tr class="t"><td>合计</td><td>${f(b,2)}</td><td>${f(s,2)}</td><td>${f(b+s,2)}</td></tr>`;
+document.getElementById("tb").innerHTML=h;const t=b+s;
+document.getElementById("total").textContent="$"+f(t);document.getElementById("val").textContent="$"+v.toLocaleString("en-US",{maximumFractionDigits:2});
+document.getElementById("pct").textContent=v?f(t/v*100,3)+"%":"-";document.getElementById("ps").textContent=n?"$"+f(t/n,4):"-";
+document.getElementById("be").textContent=n?"$"+f(p+t/n,4):"-";}
+document.querySelectorAll("input").forEach(i=>i.addEventListener("input",calc));calc();
+</script></body></html>
